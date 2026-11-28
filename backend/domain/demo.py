@@ -3,6 +3,18 @@ from domain.plant_trays_model import plant_trays
 from domain.road_observations_model import road_observations
 from domain.load_advisories_model import load_advisories
 from domain.haul_dispatches_model import haul_dispatches
+from domain.pad_readings_model import pad_readings
+from domain.pad_orders_model import pad_orders, pad_order_readings
+
+PAD_BEFORE = [('PAD-B01', 50, .50), ('PAD-B02', 70, .69), ('PAD-B03', 90, .91),
+              ('PAD-B04', 110, 1.09), ('PAD-B05', 130, 1.31), ('PAD-B06', 150, 1.49)]
+PAD_AFTER = [('PAD-A01', 55, .43), ('PAD-A02', 75, .61), ('PAD-A03', 95, .75),
+             ('PAD-A04', 115, .93), ('PAD-A05', 135, 1.07), ('PAD-A06', 155, 1.25)]
+# A second unclaimed set for the pending demo order on the same route and rack.
+PAD_OPEN_BEFORE = [('PAD-B11', 60, .60), ('PAD-B12', 80, .80),
+                   ('PAD-B13', 100, 1.00), ('PAD-B14', 120, 1.20)]
+PAD_OPEN_AFTER = [('PAD-A11', 65, .52), ('PAD-A12', 85, .68),
+                  ('PAD-A13', 105, .84), ('PAD-A14', 125, 1.00)]
 
 FIXTURES = [
     (truck_racks, [{'code': 'TRUCK-23',
@@ -310,4 +322,49 @@ FIXTURES = [
         'code':'RUN-PREV', 'truck':'TRUCK-27', 'advisory':'AD-PREV', 'lot':'LOT-06',
         'strap_snapshot':'STRAP-027-AM', 'stage':'卸苗回签', 'receipt':'UNLOAD-017',
     }]),
+    (pad_readings, [
+        {'code':code, 'route':'EAST-REEF', 'rack_type':'横抽盘架', 'stage':'装前',
+         'load_kg':load, 'rms':rms, 'sensor_ref':'SENS-'+code, 'verified':True,
+         'withdrawn':False, 'accepted_order':'PAD-PREV'}
+        for code, load, rms in PAD_BEFORE
+    ] + [
+        {'code':code, 'route':'EAST-REEF', 'rack_type':'横抽盘架', 'stage':'装后',
+         'load_kg':load, 'rms':rms, 'sensor_ref':'SENS-'+code, 'verified':True,
+         'withdrawn':False, 'accepted_order':'PAD-PREV'}
+        for code, load, rms in PAD_AFTER
+    ] + [
+        {'code':code, 'route':'EAST-REEF', 'rack_type':'横抽盘架', 'stage':'装前',
+         'load_kg':load, 'rms':rms, 'sensor_ref':'SENS-'+code, 'verified':True,
+         'withdrawn':False, 'accepted_order':None}
+        for code, load, rms in PAD_OPEN_BEFORE
+    ] + [
+        {'code':code, 'route':'EAST-REEF', 'rack_type':'横抽盘架', 'stage':'装后',
+         'load_kg':load, 'rms':rms, 'sensor_ref':'SENS-'+code, 'verified':True,
+         'withdrawn':False, 'accepted_order':None}
+        for code, load, rms in PAD_OPEN_AFTER
+    ]),
+    (pad_orders, [{
+        'code':'PAD-PREV', 'supplier':'岭雨苗木运输合作社', 'batch':'PAD-BATCH-01',
+        'route':'EAST-REEF', 'rack_type':'横抽盘架', 'stage':'已验收',
+        'min_reduction':.213, 'overlap_span':'55.0–150.0', 'before_count':6,
+        'after_count':6, 'payable_state':'已记应付', 'reversal_note':None,
+    }, {
+        'code':'PAD-WAIT', 'supplier':'岭雨苗木运输合作社', 'batch':'PAD-BATCH-02',
+        'route':'EAST-REEF', 'rack_type':'横抽盘架', 'stage':'待验收',
+        'min_reduction':None, 'overlap_span':None, 'before_count':4,
+        'after_count':4, 'payable_state':'未记应付', 'reversal_note':None,
+    }]),
+    (pad_order_readings, [
+        {'order_code':'PAD-PREV', 'reading_code':code, 'side':'装前'}
+        for code, _, _ in PAD_BEFORE
+    ] + [
+        {'order_code':'PAD-PREV', 'reading_code':code, 'side':'装后'}
+        for code, _, _ in PAD_AFTER
+    ] + [
+        {'order_code':'PAD-WAIT', 'reading_code':code, 'side':'装前'}
+        for code, _, _ in PAD_OPEN_BEFORE
+    ] + [
+        {'order_code':'PAD-WAIT', 'reading_code':code, 'side':'装后'}
+        for code, _, _ in PAD_OPEN_AFTER
+    ]),
 ]

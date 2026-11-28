@@ -11,6 +11,8 @@
 - 路段与振动簿 `road_observations`，字段为 `route`（场内路线）、`rack_type`（观测架型）、`load_kg`（实测载重 kg）、`rms`（台架 RMS 指标）、`sensor_ref`（试车记录号）、`verified`（数据复核）。模型约束位于 `backend/domain/road_observations_model.py`，规则位于 `road_observations_service.py`。
 - 稳健载重建议 `load_advisories`，字段为 `truck`（参照车架）、`route`（场内路线）、`cycle`（适用班次）、`rms_goal`（合作社试车指标）、`ceiling_kg`（建议装载上限 kg）、`slope`（Theil–Sen 载重斜率）、`validation_mae`（末段验证 MAE）、`exclusion_count`（异动残差数）、`evidence_span`（训练重量区间 kg）、`token`（计算凭证）。模型约束位于 `backend/domain/load_advisories_model.py`，规则位于 `load_advisories_service.py`。
 - 派车与卸苗回单 `haul_dispatches`，字段为 `truck`（车架）、`advisory`（签认建议）、`lot`（苗盘批号）、`strap_snapshot`（派车时固定带凭证）、`stage`（作业状态）、`receipt`（对方签收号）。模型约束位于 `backend/domain/haul_dispatches_model.py`，规则位于 `haul_dispatches_service.py`。
+- 减振垫试装读数 `pad_readings`，字段为 `route`（场内路线）、`rack_type`（架型）、`stage`（装前/装后）、`load_kg`（实测载重 kg）、`rms`（台架 RMS）、`sensor_ref`（试车记录号）、`verified`（已复核）、`withdrawn`（已撤回）、`accepted_order`（供验收单）。模型约束位于 `backend/domain/pad_readings_model.py`，规则位于 `pad_readings_service.py`。
+- 减振垫批验收 `pad_orders`，字段为 `supplier`（供应商）、`batch`（批次）、`route`（路线）、`rack_type`（架型）、`stage`（待验收/已退回/已验收/已作废）、`min_reduction`（重叠段内最低预测降幅）、`overlap_span`（两组载重重叠区间 kg）、`before_count`/`after_count`（装前/装后读数条数）、`payable_state`（未记应付/已记应付/已冲回）、`reversal_note`（冲账说明）。读数关联见 `pad_order_readings`。模型约束位于 `backend/domain/pad_orders_model.py`，规则与降幅拟合位于 `pad_orders_service.py` / `pad_rules.py`。
 
 团队为模拟的12 人运输班，按车架和路线安排出圃苗盘。
 
@@ -57,8 +59,12 @@ Compose 运行 Nginx、Python FastAPI、独立 Redis 消费进程、SQL 数据�
 | 路段与振动簿 | `/road_observations` /road_observations/record-run，/road_observations/verify-run | `frontend/src/pages/road_observations.js` |
 | 稳健载重建议 | `/load_advisories` /load_advisories/fit-load，/load_advisories/confirm-load | `frontend/src/pages/load_advisories.js` |
 | 派车与卸苗回单 | `/haul_dispatches` /haul_dispatches/plan-dispatch，/haul_dispatches/sign-receipt | `frontend/src/pages/haul_dispatches.js` |
+| 减振垫试装读数 | `/pad_readings` /pad_readings/record，/pad_readings/verify，/pad_readings/withdraw | `frontend/src/pages/pad_readings.js` |
+| 减振垫验收与应付 | `/pad_orders` /pad_orders/submit，/pad_orders/accept，/pad_orders/purchase | `frontend/src/pages/pad_orders.js` |
 
 SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES modules。核心算子为 TheilSenRegressor。真实算法为 scikit-learn 的 TheilSenRegressor，固定随机种子 1086，按排序后每四条留出一条。载重建议仅在已观测训练范围和内部装备基准内插，偏差超稳健残差阈值仅提示核对。
+
+减振垫批验收：取同路线同架型已复核读数，装前装后各以 TheilSenRegressor 拟合振动随载重的直线，只在两组载重的重叠段比较预测降幅，两端降幅均达一成（≥10%）才通过；通过后把应付记为已记应付。每条读数只供一张验收单，两单同时提交时归先通过验收者，另一单验收被拒。复核员撤回读数时，关联的待验收单退回、已验收单作废并冲回应付；重复撤回不重复冲账。采购页按单显示最低降幅与应付状态。
 
 种子为合作社内部模拟，振动与载重建议用于演示数据流程，不提供上路载重、固定带安装或车辆安全标准。当前只支持两个架型和两条模拟路线。撤销固定凭证拒绝后续派车，已出车凭证保留供回签追溯。
 

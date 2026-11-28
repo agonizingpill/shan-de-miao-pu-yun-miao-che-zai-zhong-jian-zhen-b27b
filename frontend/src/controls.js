@@ -17,7 +17,9 @@ function parse(form, fields) {
   const data = new FormData(form);
   return Object.fromEntries(fields.map(field => {
     const raw = data.get(field.name);
-    const convert = ['int','float'].includes(field.kind) ? Number :
+    const convert = field.kind === 'int' ? Number :
+      field.kind === 'float' ? Number :
+      field.kind === 'list' ? value => value.split(',').map(x => x.trim()).filter(Boolean) :
       ['bool','json'].includes(field.kind) ? JSON.parse : String;
     return [field.name, convert(raw)];
   }));
